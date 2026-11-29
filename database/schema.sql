@@ -1,104 +1,120 @@
--- MySQL 8.0.16 or later. Run against a new, empty database.
--- The table names and relationships follow the project's whiteboard.
+-- School Admissions schema (MySQL 8.0.16+; CHECK constraints need 8.0.16 or later)
+-- Re-runnable: drops everything first, children before parents.
+DROP TRIGGER IF EXISTS takes_score_check_ins;
+DROP TRIGGER IF EXISTS takes_score_check_upd;
+DROP TABLE IF EXISTS status_history, takes, application, address, applicant, staff_user, program, test_type;
 
--- Sign-in details and the account's role are stored separately from personal details.
-CREATE TABLE accounts (
-    account_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    role VARCHAR(20) NOT NULL,
-    CONSTRAINT chk_accounts_role CHECK (role IN ('applicant', 'staff'))
-) ENGINE=InnoDB;
+CREATE TABLE test_type (
+  test_type_id INT AUTO_INCREMENT PRIMARY KEY,
+  test_name    VARCHAR(20) NOT NULL UNIQUE,
+  min_score    SMALLINT NOT NULL,
+  max_score    SMALLINT NOT NULL,
+  level        ENUM('UG','GR','ANY') NOT NULL DEFAULT 'ANY',
+  CONSTRAINT chk_test_range CHECK (min_score < max_score)
+);
 
--- Each applicant is linked to an account. The unique key prevents two applicants
--- from using the same account. The foreign key requires the account to exist.
-CREATE TABLE applicants (
-    applicant_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    account_id INT UNSIGNED NOT NULL,
-    full_name VARCHAR(150) NOT NULL,
-    address VARCHAR(255) NOT NULL,
-    phone VARCHAR(30),
-    UNIQUE KEY uq_applicants_account (account_id),
-    CONSTRAINT fk_applicants_account FOREIGN KEY (account_id) REFERENCES accounts (account_id)
-) ENGINE=InnoDB;
+CREATE TABLE program (
+  program_id   INT AUTO_INCREMENT PRIMARY KEY,
+  program_name VARCHAR(100) NOT NULL,
+  department   VARCHAR(100) NOT NULL,
+  degree_level ENUM('UG','GR') NOT NULL,
+  degree_type  VARCHAR(10) NOT NULL,
+  CONSTRAINT uq_program UNIQUE (program_name, degree_type),
+  INDEX idx_program_level (degree_level)
+);
 
--- Staff accounts are separate from applicant records and can record status changes.
-CREATE TABLE staff (
-    staff_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    account_id INT UNSIGNED NOT NULL,
-    full_name VARCHAR(150) NOT NULL,
-    UNIQUE KEY uq_staff_account (account_id),
-    CONSTRAINT fk_staff_account FOREIGN KEY (account_id) REFERENCES accounts (account_id)
-) ENGINE=InnoDB;
+CREATE TABLE staff_user (
+  staff_id      INT AUTO_INCREMENT PRIMARY KEY,
+  username      VARCHAR(30) NOT NULL UNIQUE,
+  password_hash CHAR(60) NOT NULL,
+  first_name    VARCHAR(50) NOT NULL,
+  last_name     VARCHAR(50) NOT NULL,
+  role          ENUM('staff','admin') NOT NULL DEFAULT 'staff'
+);
 
--- A program's name and degree level identify what an applicant applies to.
-CREATE TABLE programs (
-    program_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(150) NOT NULL,
-    degree_level VARCHAR(20) NOT NULL,
-    CONSTRAINT chk_programs_level CHECK (degree_level IN ('undergraduate', 'graduate')),
-    UNIQUE KEY uq_program_name_level (name, degree_level)
-) ENGINE=InnoDB;
+CREATE TABLE applicant (
+  applicant_id     INT AUTO_INCREMENT PRIMARY KEY,
+  first_name       VARCHAR(50) NOT NULL,
+  last_name        VARCHAR(50) NOT NULL,
+  email            VARCHAR(100) NOT NULL UNIQUE,
+  phone            VARCHAR(20),
+  date_of_birth    DATE,
+  is_international BOOLEAN NOT NULL DEFAULT FALSE,
+  INDEX idx_applicant_name (last_name, first_name)
+);
 
--- Each application links one applicant to one program for an application year.
--- Its current decision is pending, accepted, or rejected.
-CREATE TABLE applications (
-    application_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    applicant_id INT UNSIGNED NOT NULL,
-    program_id INT UNSIGNED NOT NULL,
-    apply_year SMALLINT UNSIGNED NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    CONSTRAINT fk_applications_applicant FOREIGN KEY (applicant_id) REFERENCES applicants (applicant_id),
-    CONSTRAINT fk_applications_program FOREIGN KEY (program_id) REFERENCES programs (program_id),
-    CONSTRAINT chk_applications_year CHECK (apply_year BETWEEN 1900 AND 2100),
-    CONSTRAINT chk_applications_status CHECK (status IN ('pending', 'accepted', 'rejected')),
-    -- Helps queries that filter applications by year and status.
-    INDEX idx_applications_year_status (apply_year, status)
-) ENGINE=InnoDB;
+CREATE TABLE address (
+  address_id   INT AUTO_INCREMENT PRIMARY KEY,
+  applicant_id INT NOT NULL,
+  street       VARCHAR(100) NOT NULL,
+  city         VARCHAR(50) NOT NULL,
+  state_region VARCHAR(50),
+  postal_code  VARCHAR(10),
+  country      VARCHAR(50) NOT NULL DEFAULT 'USA',
+  CONSTRAINT fk_address_applicant FOREIGN KEY (applicant_id)
+    REFERENCES applicant (applicant_id) ON DELETE CASCADE
+);
 
--- Test types store score ranges separately because SAT, TOEFL, and GRE use
--- different scales. The range check only compares the minimum and maximum here.
-CREATE TABLE test_types (
-    test_type_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(50) NOT NULL UNIQUE,
-    min_score DECIMAL(7, 2) NOT NULL,
-    max_score DECIMAL(7, 2) NOT NULL,
-    CONSTRAINT chk_test_types_range CHECK (min_score <= max_score)
-) ENGINE=InnoDB;
+CREATE TABLE application (
+  application_id INT AUTO_INCREMENT PRIMARY KEY,
+  applicant_id   INT NOT NULL,
+  program_id     INT NOT NULL,
+  apply_year     SMALLINT NOT NULL,
+  term           ENUM('Fall','Spring','Summer') NOT NULL,
+  submitted_on   DATE NOT NULL,
+  status         ENUM('pending','accept','reject') NOT NULL DEFAULT 'pending',
+  CONSTRAINT chk_apply_year CHECK (apply_year BETWEEN 2000 AND 2100),
+  CONSTRAINT uq_application UNIQUE (applicant_id, program_id, apply_year, term),
+  CONSTRAINT fk_application_applicant FOREIGN KEY (applicant_id)
+    REFERENCES applicant (applicant_id) ON DELETE CASCADE,
+  CONSTRAINT fk_application_program FOREIGN KEY (program_id)
+    REFERENCES program (program_id),
+  INDEX idx_application_year (apply_year),
+  INDEX idx_application_status (status)
+);
 
--- An application can have multiple score records, each linked to a test type.
--- The backend must check each score against that test type's range.
-CREATE TABLE test_scores (
-    score_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    application_id INT UNSIGNED NOT NULL,
-    test_type_id INT UNSIGNED NOT NULL,
-    score DECIMAL(7, 2) NOT NULL,
-    CONSTRAINT fk_scores_application FOREIGN KEY (application_id) REFERENCES applications (application_id),
-    CONSTRAINT fk_scores_type FOREIGN KEY (test_type_id) REFERENCES test_types (test_type_id),
-    INDEX idx_scores_application_type (application_id, test_type_id)
-) ENGINE=InnoDB;
+-- "takes" relationship set: applicant x test_type, with score and test_date
+CREATE TABLE takes (
+  applicant_id INT NOT NULL,
+  test_type_id INT NOT NULL,
+  test_date    DATE NOT NULL,
+  score        SMALLINT NOT NULL,
+  PRIMARY KEY (applicant_id, test_type_id, test_date),
+  CONSTRAINT fk_takes_applicant FOREIGN KEY (applicant_id)
+    REFERENCES applicant (applicant_id) ON DELETE CASCADE,
+  CONSTRAINT fk_takes_test_type FOREIGN KEY (test_type_id)
+    REFERENCES test_type (test_type_id)
+);
 
--- Store document location and type for an application, rather than file contents.
-CREATE TABLE documents (
-    document_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    application_id INT UNSIGNED NOT NULL,
-    file_path VARCHAR(500) NOT NULL,
-    document_type VARCHAR(100) NOT NULL,
-    CONSTRAINT fk_documents_application FOREIGN KEY (application_id) REFERENCES applications (application_id)
-) ENGINE=InnoDB;
-
--- Each history record links an application to the staff member who changed it.
--- The backend must update this table and applications.status in one transaction.
+-- Weak entity: identified by its application + changed_at (partial key)
 CREATE TABLE status_history (
-    history_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    application_id INT UNSIGNED NOT NULL,
-    staff_id INT UNSIGNED NOT NULL,
-    previous_status VARCHAR(20) NOT NULL,
-    new_status VARCHAR(20) NOT NULL,
-    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_history_application FOREIGN KEY (application_id) REFERENCES applications (application_id),
-    CONSTRAINT fk_history_staff FOREIGN KEY (staff_id) REFERENCES staff (staff_id),
-    CONSTRAINT chk_history_previous CHECK (previous_status IN ('pending', 'accepted', 'rejected')),
-    CONSTRAINT chk_history_new CHECK (new_status IN ('pending', 'accepted', 'rejected')),
-    INDEX idx_history_application_time (application_id, changed_at)
-) ENGINE=InnoDB;
+  application_id INT NOT NULL,
+  changed_at     DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  changed_by     INT NOT NULL,
+  old_status     ENUM('pending','accept','reject'),
+  new_status     ENUM('pending','accept','reject') NOT NULL,
+  note           VARCHAR(255),
+  PRIMARY KEY (application_id, changed_at),
+  CONSTRAINT fk_history_application FOREIGN KEY (application_id)
+    REFERENCES application (application_id) ON DELETE CASCADE,
+  CONSTRAINT fk_history_staff FOREIGN KEY (changed_by)
+    REFERENCES staff_user (staff_id)
+);
+
+-- Score must fall inside that test's range (a CHECK can't look at another table)
+DELIMITER $$
+CREATE TRIGGER takes_score_check_ins BEFORE INSERT ON takes FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM test_type t WHERE t.test_type_id = NEW.test_type_id
+                 AND NEW.score BETWEEN t.min_score AND t.max_score) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Score is outside the allowed range for this test.';
+  END IF;
+END$$
+CREATE TRIGGER takes_score_check_upd BEFORE UPDATE ON takes FOR EACH ROW
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM test_type t WHERE t.test_type_id = NEW.test_type_id
+                 AND NEW.score BETWEEN t.min_score AND t.max_score) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Score is outside the allowed range for this test.';
+  END IF;
+END$$
+DELIMITER ;

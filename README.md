@@ -1,23 +1,44 @@
-# School Admissions Project
+# INFSCI 1500 - Database Management Final
 
 This is our INFSCI 1500 group project. We're building a school admissions system where staff can manage applicant information, test scores, and admission decisions. The system also needs to show application counts by year, admission percentages, and average test scores for undergraduate and graduate applicants.
 
-The finished project needs to run in a browser and use a relational database with SQL. It needs search and browsing, updates, aggregation queries, integrity checks, and at least seven relations. We'll also submit a report and demonstrate the system as a group.
+The project is acessible in the browser, running on a VPS with a Node.js backend and MySQL database server.
+
+[Hyperlink to School Admissions Demo](admissions.treyimiller.com) 
+
+It needs search and browsing, updates, aggregation queries, integrity checks, and at least seven relations. We'll also submit a report and demonstrate the system as a group.
 
 Our current work plan is for Aiden to handle the initial E-R diagram and frontend, Trey to finalize the diagram and work on the database and backend, and Ryan to handle the SQL DDL and final report. The SQL files here are a starting point for the group to review.
 
-## File structure
+## Project Directory Hierarchy
 
 ```text
-infsci1500-Final-Project/
-├── README.md             Project overview and setup
-├── index.html            Admissions page and form
-├── styles.css            Page styling
-├── app.js                Sample data and page behavior
-└── database/
-    ├── schema.sql        MySQL tables, keys, indexes, and checks
-    ├── seed.sql          Sample database records
-    └── queries.sql       Example search and statistics queries
+infsci1500-Final-Project
+    ├── database
+    │   ├── queries.sql
+    │   ├── schema.sql
+    │   └── seed.sql
+    ├── images
+    │   └── e-r.png
+    ├── public
+    │   ├── app.js
+    │   ├── index.html
+    │   └── styles.css
+    ├── README.md
+    └── src
+        ├── database.js
+        ├── errors.js
+        ├── middleware
+        │   └── auth.js
+        ├── routes
+        │   ├── applicants.js
+        │   ├── applications.js
+        │   ├── auth.js
+        │   ├── programs.js
+        │   ├── staff.js
+        │   └── stats.js
+        ├── server.js
+        └── validate.js
 ```
 
 ## Frontend
@@ -30,15 +51,19 @@ The sample records are in `app.js`. Changes only last until the page is refreshe
 
 ## Backend
 
-The backend hasn't been built yet. The frontend does its own searching and calculations with sample data and isn't connected to MySQL.
+The backend framework is Express running on Node.js with mysql2, the promise version, serving as the database driver. 
 
-The SQL files in `database/` are a draft based on our nine-table whiteboard diagram. We still need to build a server and agree on how the frontend will send and receive data. Database credentials should stay on the server, outside the browser code.
+Mock logins are operated using express-session and bcryptjs for password hashing. 
+
+The SQL files in `database/` are a draft based on our nine-table whiteboard diagram. 
+
+Project configuration is set utilizing dotenv locally on the server, with an .env.example at root available for preview.
 
 ## Database Structure
 
 The E-R Diagram specifies the entities, their attributes, and their relations to be followed by the MySQL schema.
 
-![E-R Diagram](images/diagram.png)
+![E-R Diagram](images/e-r.png)
 
 ## MySQL setup
 
