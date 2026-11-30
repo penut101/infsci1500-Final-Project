@@ -1,3 +1,4 @@
+// Keep track of the selected applicant and the form currently being edited.
 const byId = id => document.getElementById(id);
 const loginForm = byId('login-form');
 const applicantForm = byId('applicant-form');
@@ -5,12 +6,14 @@ let selectedApplicant = null;
 let editingApplicant = null;
 let searchRequest = 0;
 
+// Show feedback from an action or a failed request.
 function showMessage(message, isError = false) {
   const element = byId('message');
   element.textContent = message;
   element.className = isError ? 'error' : '';
 }
 
+// Hide private data when the user signs out or the session expires.
 function showLogin() {
   byId('login-section').hidden = false;
   byId('workspace').hidden = true;
@@ -19,6 +22,7 @@ function showLogin() {
   resetApplicantForm();
 }
 
+// Send API requests and return to sign-in if the session has expired.
 async function api(path, options = {}) {
   const response = await fetch('/api' + path, {
     ...options,
@@ -32,12 +36,14 @@ async function api(path, options = {}) {
   return data;
 }
 
+// Use textContent so applicant data is displayed as text, not HTML.
 function addCell(row, text) {
   const cell = row.insertCell();
   cell.textContent = text ?? '';
   return cell;
 }
 
+// Return the shared add/edit form to add mode.
 function resetApplicantForm() {
   applicantForm.reset();
   editingApplicant = null;
@@ -46,6 +52,7 @@ function resetApplicantForm() {
   byId('cancel').hidden = true;
 }
 
+// Show search results; ignore an older response if a newer search finished first.
 async function loadApplicants() {
   const request = ++searchRequest;
   const query = encodeURIComponent(byId('search').value.trim());
@@ -68,6 +75,7 @@ async function loadApplicants() {
   byId('empty').hidden = applicants.length > 0;
 }
 
+// Show the selected applicant, applications, status controls, and scores.
 async function loadDetails(id) {
   const applicant = await api('/applicants/' + id);
   selectedApplicant = applicant;
@@ -128,6 +136,7 @@ async function loadDetails(id) {
   }
 }
 
+// Fill the program and test dropdowns from the database.
 async function loadOptions() {
   const [programs, tests] = await Promise.all([api('/programs'), api('/test-types')]);
   const programSelect = byId('programs');
@@ -148,6 +157,7 @@ async function loadOptions() {
   }
 }
 
+// Refresh available years while keeping the current selection when possible.
 async function loadStatistics() {
   const years = await api('/stats/years');
   const select = byId('stats-year');
@@ -163,6 +173,7 @@ async function loadStatistics() {
   await renderStatistics();
 }
 
+// Display the selected year’s totals and average scores.
 async function renderStatistics() {
   const year = byId('stats-year').value;
   const list = byId('averages');
@@ -186,6 +197,7 @@ async function renderStatistics() {
   }
 }
 
+// After sign-in, load the data needed by the workspace.
 async function showWorkspace(staff) {
   byId('staff-name').textContent = staff.name + ' (' + staff.role + ')';
   byId('login-section').hidden = true;
@@ -193,6 +205,7 @@ async function showWorkspace(staff) {
   await Promise.all([loadApplicants(), loadOptions(), loadStatistics()]);
 }
 
+// Give event handlers one place to display request errors.
 async function run(action) {
   try {
     await action();
@@ -201,6 +214,7 @@ async function run(action) {
   }
 }
 
+// The handlers below connect form actions to the API and refresh affected views.
 loginForm.addEventListener('submit', event => {
   event.preventDefault();
   run(async () => {
@@ -222,6 +236,7 @@ byId('search-form').addEventListener('submit', event => {
   run(loadApplicants);
 });
 
+// Load the first address into the shared form for editing.
 byId('edit-applicant').addEventListener('click', () => {
   if (!selectedApplicant) return;
   editingApplicant = selectedApplicant;
@@ -241,6 +256,7 @@ byId('edit-applicant').addEventListener('click', () => {
 
 byId('cancel').addEventListener('click', resetApplicantForm);
 
+// Send an existing address ID when editing so the server updates that address.
 applicantForm.addEventListener('submit', event => {
   event.preventDefault();
   run(async () => {
@@ -290,6 +306,7 @@ byId('score-form').addEventListener('submit', event => {
 });
 
 byId('stats-year').addEventListener('change', () => run(renderStatistics));
+// Restore the workspace if the browser already has a valid session.
 run(async () => {
   try {
     const staff = await api('/auth/me');

@@ -7,6 +7,7 @@ const { check, parseId, TERMS } = require('../validate');
 
 const router = express.Router();
 
+// Shared validation rules keep create and update requests consistent.
 const APPLICANT_RULES = {
   first_name: { type: 'string', required: true, max: 50 },
   last_name: { type: 'string', required: true, max: 50 },
@@ -92,6 +93,7 @@ router.get('/:id', asyncHandler(async (req, res) => {
     [id],
   );
 
+  // Attach each history entry to its application for the detail response.
   for (const app of applications) {
     app.history = history.filter(h => h.application_id === app.application_id);
   }
@@ -104,6 +106,7 @@ router.post('/', asyncHandler(async (req, res) => {
   const a = check(body, APPLICANT_RULES);
   const addr = check(body.address, ADDRESS_RULES);
 
+  // Save the applicant and address together, or roll both back.
   const applicantId = await withTransaction(async conn => {
     const [result] = await conn.query(
       `INSERT INTO applicant (first_name, last_name, email, phone, date_of_birth, is_international)
@@ -136,6 +139,7 @@ router.put('/:id', asyncHandler(async (req, res) => {
         WHERE applicant_id = ?`,
       [a.first_name, a.last_name, a.email, a.phone, a.date_of_birth, a.is_international ?? false, id],
     );
+    // Only update an address that belongs to this applicant.
     if (addr && addressId) {
       const [r] = await conn.query(
         `UPDATE address SET street = ?, city = ?, state_region = ?, postal_code = ?, country = ?

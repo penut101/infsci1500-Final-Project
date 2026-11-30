@@ -1,3 +1,5 @@
+-- Historical examples for an earlier schema; these queries do not run against schema.sql.
+-- Use the statistics API in src/routes/stats.js for the current calculations.
 -- Replace 2026 with the year to analyze.
 
 -- Search and browse applications. An empty search string matches all names.

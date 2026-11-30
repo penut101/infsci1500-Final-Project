@@ -4,6 +4,7 @@ DROP TRIGGER IF EXISTS takes_score_check_ins;
 DROP TRIGGER IF EXISTS takes_score_check_upd;
 DROP TABLE IF EXISTS status_history, takes, application, address, applicant, staff_user, program, test_type;
 
+-- Each test has its own valid score range and intended degree level.
 CREATE TABLE test_type (
   test_type_id INT AUTO_INCREMENT PRIMARY KEY,
   test_name    VARCHAR(20) NOT NULL UNIQUE,
@@ -13,6 +14,7 @@ CREATE TABLE test_type (
   CONSTRAINT chk_test_range CHECK (min_score < max_score)
 );
 
+-- Programs identify the department, degree level, and degree type.
 CREATE TABLE program (
   program_id   INT AUTO_INCREMENT PRIMARY KEY,
   program_name VARCHAR(100) NOT NULL,
@@ -23,6 +25,7 @@ CREATE TABLE program (
   INDEX idx_program_level (degree_level)
 );
 
+-- Staff accounts store password hashes and a staff or admin role.
 CREATE TABLE staff_user (
   staff_id      INT AUTO_INCREMENT PRIMARY KEY,
   username      VARCHAR(30) NOT NULL UNIQUE,
@@ -32,6 +35,7 @@ CREATE TABLE staff_user (
   role          ENUM('staff','admin') NOT NULL DEFAULT 'staff'
 );
 
+-- Each applicant has one unique email address.
 CREATE TABLE applicant (
   applicant_id     INT AUTO_INCREMENT PRIMARY KEY,
   first_name       VARCHAR(50) NOT NULL,
@@ -43,6 +47,7 @@ CREATE TABLE applicant (
   INDEX idx_applicant_name (last_name, first_name)
 );
 
+-- An applicant can have multiple addresses; deleting the applicant removes them.
 CREATE TABLE address (
   address_id   INT AUTO_INCREMENT PRIMARY KEY,
   applicant_id INT NOT NULL,
@@ -55,6 +60,7 @@ CREATE TABLE address (
     REFERENCES applicant (applicant_id) ON DELETE CASCADE
 );
 
+-- An applicant can apply to a program once per year and term.
 CREATE TABLE application (
   application_id INT AUTO_INCREMENT PRIMARY KEY,
   applicant_id   INT NOT NULL,

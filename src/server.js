@@ -1,3 +1,4 @@
+// Load local settings before creating the database connection.
 require('dotenv').config();
 
 const path = require('path');
@@ -18,6 +19,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '100kb' }));
+// Store staff identity in a session; the cookie expires after eight hours.
 app.use(session({
     name: 'sid',
     secret: process.env.SESSION_SECRET,
@@ -38,6 +40,7 @@ app.get('/api/health', asyncHandler(async (req, res) => {
 }));
 
 
+// Public routes come first; applicant data requires login and staff management requires admin.
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api', require('./routes/programs'));
 app.use('/api/applicants', requireLogin, require('./routes/applicants'));
@@ -45,6 +48,7 @@ app.use('/api/applications', requireLogin, require('./routes/applications'));
 app.use('/api/stats', requireLogin, require('./routes/stats'));
 app.use('/api/staff', requireAdmin, require('./routes/staff'));
 app.use('/api', notFound);
+// Serve the browser interface after handling API requests.
 app.use(express.static(path.join(__dirname, '../public')));
 app.use(errorHandler);
 

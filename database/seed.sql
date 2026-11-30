@@ -1,8 +1,10 @@
--- Sample data. Logins: admin / admin1234 (admin), staff / staff1234 (staff)
+-- Sample data. Logins: admin / admin1234 (admin), jsmith / staff1234 (staff)
 
+-- Available tests and score ranges.
 INSERT INTO test_type (test_name, min_score, max_score, level) VALUES
  ('SAT',400,1600,'UG'),('ACT',1,36,'UG'),('GRE',260,340,'GR'),('TOEFL',0,120,'ANY');
 
+-- Sample undergraduate and graduate programs.
 INSERT INTO program (program_name, department, degree_level, degree_type) VALUES
  ('Computer Science','School of Computing and Information','UG','BS'),
  ('Information Science','School of Computing and Information','UG','BS'),
@@ -13,10 +15,12 @@ INSERT INTO program (program_name, department, degree_level, degree_type) VALUES
  ('Data Science','School of Computing and Information','GR','MS'),
  ('Computer Science','School of Computing and Information','GR','PhD');
 
+-- Development accounts; passwords are stored as hashes.
 INSERT INTO staff_user (username, password_hash, first_name, last_name, role) VALUES
  ('admin','$2b$10$u06RjjGKq1QuhDJIEUiX7uRa4HShlh.nyD.P9nlaN4065.x2PqzAu','Avery','Admin','admin'),
  ('jsmith','$2b$10$QdbfXxRCNLZr3bUm/vCizOb6ZVIMHpH9JIPjR1jt5FwfdnANmy6qK','Jamie','Smith','staff');
 
+-- Fictional applicant records.
 INSERT INTO applicant (first_name,last_name,email,phone,date_of_birth,is_international) VALUES
  ('Jordan','Lee','jordan.lee1@example.com','412-555-1001','1996-07-11',1),
  ('Maya','Patel','maya.patel2@example.com','412-555-1002','2008-08-19',0),
@@ -59,6 +63,7 @@ INSERT INTO applicant (first_name,last_name,email,phone,date_of_birth,is_interna
  ('Ivan','Petrov','ivan.petrov39@example.com','412-555-1039','2000-03-15',1),
  ('Amara','Okafor','amara.okafor40@example.com','412-555-1040','2005-11-15',0);
 
+-- Addresses refer to the applicant IDs created above.
 INSERT INTO address (applicant_id,street,city,state_region,postal_code,country) VALUES
  (1,'89 Main St','Toronto','ON','M5S 1A1','Canada'),
  (2,'267 Fifth Ave','Philadelphia','PA','19104','USA'),
@@ -101,6 +106,7 @@ INSERT INTO address (applicant_id,street,city,state_region,postal_code,country) 
  (39,'976 Main St','Mumbai','MH','400001','India'),
  (40,'212 Forbes Ave','Erie','PA','16501','USA');
 
+-- Sample applications across several years.
 INSERT INTO application (applicant_id,program_id,apply_year,term,submitted_on,status) VALUES
  (1,6,2024,'Spring','2023-10-04','reject'),
  (2,3,2026,'Fall','2025-11-03','pending'),
@@ -151,6 +157,7 @@ INSERT INTO application (applicant_id,program_id,apply_year,term,submitted_on,st
  (39,3,2025,'Spring','2024-12-20','accept'),
  (40,3,2025,'Fall','2024-11-07','accept');
 
+-- Sample test attempts and scores.
 INSERT INTO takes (applicant_id,test_type_id,test_date,score) VALUES
  (1,3,'2024-03-16',315),
  (1,4,'2024-10-06',79),
@@ -219,6 +226,7 @@ INSERT INTO takes (applicant_id,test_type_id,test_date,score) VALUES
  (39,4,'2024-08-09',85),
  (40,1,'2024-10-26',1090);
 
+-- Initial statuses and later decisions for the sample applications.
 INSERT INTO status_history (application_id,changed_at,changed_by,old_status,new_status,note) VALUES
  (1,'2023-10-04 09:00:00.000',2,NULL,'pending','Application received'),
  (1,'2024-03-15 14:00:00.000',1,'pending','reject','Decision recorded'),

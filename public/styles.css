@@ -1,3 +1,4 @@
+/* Page layout and shared typography. */
 body {
   font-family: Arial, sans-serif;
   color: #222;
@@ -21,6 +22,7 @@ section {
   padding: 10px;
 }
 
+/* Form fields wrap into columns as space permits. */
 form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -51,6 +53,7 @@ button {
   grid-column: 1 / -1;
 }
 
+/* Allow wide tables to scroll on small screens. */
 .table-wrap {
   overflow-x: auto;
   margin-top: 15px;
@@ -71,6 +74,7 @@ th {
   background: #eee;
 }
 
+/* JavaScript uses the hidden attribute to switch views. */
 [hidden] {
   display: none !important;
 }
