@@ -1,6 +1,6 @@
 // Programs and test types: public browsing, admin-only additions.
 const express = require('express');
-const { pool } = require('../db');
+const { pool } = require('../database');
 const { asyncHandler } = require('../errors');
 const { check, LEVELS } = require('../validate');
 const { requireAdmin } = require('../middleware/auth');

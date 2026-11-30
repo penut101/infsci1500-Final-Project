@@ -1,112 +1,301 @@
-const applicants = [
-  { name: 'Jordan Lee', address: '123 Main St', degree: 'Computer Science', level: 'Undergraduate', year: '2026', test: 'SAT', score: '1420', status: 'Pending' },
-  { name: 'Maya Patel', address: '45 Oak Ave', degree: 'Data Science', level: 'Graduate', year: '2026', test: 'GRE', score: '320', status: 'Accepted' },
-  { name: 'Alex Rivera', address: '8 Park St', degree: 'Information Science', level: 'Undergraduate', year: '2026', test: 'SAT', score: '1300', status: 'Rejected' }
-];
+const byId = id => document.getElementById(id);
+const loginForm = byId('login-form');
+const applicantForm = byId('applicant-form');
+let selectedApplicant = null;
+let editingApplicant = null;
+let searchRequest = 0;
 
-const form = document.getElementById('applicant-form');
-const search = document.getElementById('search');
-const yearSelect = document.getElementById('stats-year');
-let editingIndex = null;
-
-function addCell(row, value) {
-  const cell = row.insertCell();
-  cell.textContent = value;
+function showMessage(message, isError = false) {
+  const element = byId('message');
+  element.textContent = message;
+  element.className = isError ? 'error' : '';
 }
 
-function renderApplicants() {
-  const body = document.getElementById('applicants');
-  body.replaceChildren();
-  const query = search.value.trim().toLowerCase();
-  let count = 0;
+function showLogin() {
+  byId('login-section').hidden = false;
+  byId('workspace').hidden = true;
+  byId('details').hidden = true;
+  selectedApplicant = null;
+  resetApplicantForm();
+}
 
-  applicants.forEach((applicant, index) => {
-    const searchable = [applicant.name, applicant.address, applicant.degree].join(' ').toLowerCase();
-    if (!searchable.includes(query)) return;
-    count++;
-    const row = body.insertRow();
-    [applicant.name, applicant.address, applicant.degree, applicant.level, applicant.year,
-      applicant.test + ' ' + applicant.score, applicant.status].forEach(value => addCell(row, value));
+async function api(path, options = {}) {
+  const response = await fetch('/api' + path, {
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && path !== '/auth/login') showLogin();
+    throw new Error(data.error || 'The request failed. Please try again.');
+  }
+  return data;
+}
+
+function addCell(row, text) {
+  const cell = row.insertCell();
+  cell.textContent = text ?? '';
+  return cell;
+}
+
+function resetApplicantForm() {
+  applicantForm.reset();
+  editingApplicant = null;
+  byId('form-heading').textContent = 'Add applicant';
+  byId('save').textContent = 'Add applicant';
+  byId('cancel').hidden = true;
+}
+
+async function loadApplicants() {
+  const request = ++searchRequest;
+  const query = encodeURIComponent(byId('search').value.trim());
+  const applicants = await api('/applicants?search=' + query);
+  if (request !== searchRequest) return;
+  const table = byId('applicants');
+  table.replaceChildren();
+  for (const applicant of applicants) {
+    const row = table.insertRow();
+    addCell(row, applicant.first_name + ' ' + applicant.last_name);
+    addCell(row, applicant.email);
+    addCell(row, applicant.application_count);
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Edit';
-    button.setAttribute('aria-label', 'Edit ' + applicant.name);
-    button.addEventListener('click', () => editApplicant(index));
+    button.textContent = 'View';
+    button.setAttribute('aria-label', 'View ' + applicant.first_name + ' ' + applicant.last_name);
+    button.addEventListener('click', () => run(() => loadDetails(applicant.applicant_id)));
     row.insertCell().append(button);
-  });
-  document.getElementById('empty').hidden = count > 0;
+  }
+  byId('empty').hidden = applicants.length > 0;
 }
 
-function renderStatistics() {
-  const selectedYear = yearSelect.value;
-  const years = [...new Set(applicants.map(applicant => applicant.year))].sort().reverse();
-  yearSelect.replaceChildren();
-  years.forEach(year => {
-    const option = document.createElement('option');
-    option.value = year;
-    option.textContent = year;
-    yearSelect.append(option);
-  });
-  if (years.includes(selectedYear)) yearSelect.value = selectedYear;
+async function loadDetails(id) {
+  const applicant = await api('/applicants/' + id);
+  selectedApplicant = applicant;
+  byId('details').hidden = false;
+  byId('details-heading').textContent = applicant.first_name + ' ' + applicant.last_name;
+  const address = applicant.addresses[0];
+  byId('details-contact').textContent = [
+    applicant.email, applicant.phone,
+    address && [address.street, address.city, address.state_region, address.postal_code, address.country].filter(Boolean).join(', ')
+  ].filter(Boolean).join(' | ');
 
-  const records = applicants.filter(applicant => applicant.year === yearSelect.value);
-  const accepted = records.filter(applicant => applicant.status === 'Accepted').length;
-  const rate = records.length ? (accepted / records.length * 100).toFixed(1) : '0.0';
-  document.getElementById('summary').textContent = 'Applications: ' + records.length +
-    ' | Accepted: ' + accepted + ' | Admission percentage: ' + rate + '%';
-
-  const averages = document.getElementById('averages');
-  averages.replaceChildren();
-  ['Undergraduate', 'Graduate'].forEach(level => {
-    ['SAT', 'TOEFL', 'GRE'].forEach(test => {
-      const scores = records.filter(applicant => applicant.level === level && applicant.test === test)
-        .map(applicant => Number(applicant.score));
-      if (!scores.length) return;
-      const average = scores.reduce((total, score) => total + score, 0) / scores.length;
-      const item = document.createElement('li');
-      item.textContent = level + ' ' + test + ': ' + average.toFixed(1);
-      averages.append(item);
-    });
-  });
-  if (!averages.children.length) {
+  const table = byId('applications');
+  table.replaceChildren();
+  for (const application of applicant.applications) {
+    const row = table.insertRow();
+    addCell(row, application.program_name + ' (' + application.degree_type + ')');
+    addCell(row, application.apply_year);
+    addCell(row, application.term);
+    addCell(row, application.status);
+    const cell = row.insertCell();
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Status for ' + application.program_name + ' ' + application.apply_year);
+    for (const status of ['pending', 'accept', 'reject']) {
+      const option = document.createElement('option');
+      option.value = status;
+      option.textContent = status;
+      option.selected = status === application.status;
+      select.append(option);
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Save';
+    button.addEventListener('click', () => run(async () => {
+      if (select.value === application.status) {
+        showMessage('Choose a different status before saving.');
+        return;
+      }
+      await api('/applications/' + application.application_id + '/status', {
+        method: 'PATCH', body: JSON.stringify({ status: select.value })
+      });
+      showMessage('Application status updated.');
+      await Promise.all([loadDetails(id), loadStatistics()]);
+    }));
+    cell.append(select, button);
+  }
+  byId('no-applications').hidden = applicant.applications.length > 0;
+  const scores = byId('scores');
+  scores.replaceChildren();
+  for (const score of applicant.scores) {
     const item = document.createElement('li');
-    item.textContent = 'No scores for this year.';
-    averages.append(item);
+    item.textContent = score.test_name + ': ' + score.score + ' (' + score.test_date + ')';
+    scores.append(item);
+  }
+  if (!applicant.scores.length) {
+    const item = document.createElement('li');
+    item.textContent = 'No test scores yet.';
+    scores.append(item);
   }
 }
 
-function render() {
-  renderApplicants();
-  renderStatistics();
+async function loadOptions() {
+  const [programs, tests] = await Promise.all([api('/programs'), api('/test-types')]);
+  const programSelect = byId('programs');
+  programSelect.replaceChildren();
+  for (const program of programs) {
+    const option = document.createElement('option');
+    option.value = program.program_id;
+    option.textContent = program.program_name + ' (' + program.degree_type + ')';
+    programSelect.append(option);
+  }
+  const testSelect = byId('test-types');
+  testSelect.replaceChildren();
+  for (const test of tests) {
+    const option = document.createElement('option');
+    option.value = test.test_type_id;
+    option.textContent = test.test_name + ' (' + test.min_score + '–' + test.max_score + ')';
+    testSelect.append(option);
+  }
 }
 
-function resetForm() {
-  editingIndex = null;
-  form.reset();
-  document.getElementById('form-heading').textContent = 'Add applicant';
-  document.getElementById('save').textContent = 'Add applicant';
-  document.getElementById('cancel').hidden = true;
+async function loadStatistics() {
+  const years = await api('/stats/years');
+  const select = byId('stats-year');
+  const previous = select.value;
+  select.replaceChildren();
+  for (const year of years) {
+    const option = document.createElement('option');
+    option.value = year;
+    option.textContent = year;
+    select.append(option);
+  }
+  if (years.map(String).includes(previous)) select.value = previous;
+  await renderStatistics();
 }
 
-function editApplicant(index) {
-  editingIndex = index;
-  const applicant = applicants[index];
-  Object.keys(applicant).forEach(key => { form.elements[key].value = applicant[key]; });
-  document.getElementById('form-heading').textContent = 'Edit applicant';
-  document.getElementById('save').textContent = 'Save changes';
-  document.getElementById('cancel').hidden = false;
-  form.elements.name.focus();
+async function renderStatistics() {
+  const year = byId('stats-year').value;
+  const list = byId('averages');
+  list.replaceChildren();
+  if (!year) {
+    byId('summary').textContent = 'No applications yet.';
+    return;
+  }
+  const stats = await api('/stats?year=' + encodeURIComponent(year));
+  const rate = stats.admission_rate == null ? 'N/A' : stats.admission_rate + '%';
+  byId('summary').textContent = 'Applications: ' + stats.total + ' | Accepted: ' + stats.accepted + ' | Admission percentage: ' + rate;
+  for (const score of stats.avg_scores) {
+    const item = document.createElement('li');
+    item.textContent = (score.degree_level === 'UG' ? 'Undergraduate' : 'Graduate') + ' ' + score.test_name + ': ' + score.avg_score;
+    list.append(item);
+  }
+  if (!stats.avg_scores.length) {
+    const item = document.createElement('li');
+    item.textContent = 'No scores for this year.';
+    list.append(item);
+  }
 }
 
-form.addEventListener('submit', event => {
+async function showWorkspace(staff) {
+  byId('staff-name').textContent = staff.name + ' (' + staff.role + ')';
+  byId('login-section').hidden = true;
+  byId('workspace').hidden = false;
+  await Promise.all([loadApplicants(), loadOptions(), loadStatistics()]);
+}
+
+async function run(action) {
+  try {
+    await action();
+  } catch (error) {
+    showMessage(error.message, true);
+  }
+}
+
+loginForm.addEventListener('submit', event => {
   event.preventDefault();
-  const applicant = Object.fromEntries(new FormData(form));
-  if (editingIndex === null) applicants.push(applicant);
-  else applicants[editingIndex] = applicant;
-  resetForm();
-  render();
+  run(async () => {
+    const staff = await api('/auth/login', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(loginForm))) });
+    loginForm.reset();
+    showMessage('');
+    await showWorkspace(staff);
+  });
 });
-document.getElementById('cancel').addEventListener('click', resetForm);
-search.addEventListener('input', renderApplicants);
-yearSelect.addEventListener('change', renderStatistics);
-render();
+
+byId('logout').addEventListener('click', () => run(async () => {
+  await api('/auth/logout', { method: 'POST' });
+  showLogin();
+  showMessage('Signed out.');
+}));
+
+byId('search-form').addEventListener('submit', event => {
+  event.preventDefault();
+  run(loadApplicants);
+});
+
+byId('edit-applicant').addEventListener('click', () => {
+  if (!selectedApplicant) return;
+  editingApplicant = selectedApplicant;
+  const address = selectedApplicant.addresses[0] || {};
+  for (const field of ['first_name', 'last_name', 'email', 'phone', 'date_of_birth']) {
+    applicantForm.elements[field].value = selectedApplicant[field] || '';
+  }
+  applicantForm.elements.is_international.value = selectedApplicant.is_international ? 'true' : 'false';
+  for (const field of ['street', 'city', 'state_region', 'postal_code', 'country']) {
+    applicantForm.elements[field].value = address[field] || '';
+  }
+  byId('form-heading').textContent = 'Edit applicant';
+  byId('save').textContent = 'Save changes';
+  byId('cancel').hidden = false;
+  applicantForm.elements.first_name.focus();
+});
+
+byId('cancel').addEventListener('click', resetApplicantForm);
+
+applicantForm.addEventListener('submit', event => {
+  event.preventDefault();
+  run(async () => {
+    const values = Object.fromEntries(new FormData(applicantForm));
+    const address = {};
+    for (const field of ['street', 'city', 'state_region', 'postal_code', 'country']) {
+      address[field] = values[field];
+      delete values[field];
+    }
+    if (editingApplicant?.addresses[0]) address.address_id = editingApplicant.addresses[0].address_id;
+    values.address = address;
+    values.is_international = values.is_international === 'true';
+    const id = editingApplicant?.applicant_id;
+    const result = await api(id ? '/applicants/' + id : '/applicants', {
+      method: id ? 'PUT' : 'POST', body: JSON.stringify(values)
+    });
+    resetApplicantForm();
+    showMessage(id ? 'Applicant updated.' : 'Applicant added.');
+    await Promise.all([loadApplicants(), loadDetails(id || result.applicant_id)]);
+  });
+});
+
+byId('application-form').addEventListener('submit', event => {
+  event.preventDefault();
+  run(async () => {
+    const id = selectedApplicant.applicant_id;
+    await api('/applicants/' + id + '/applications', {
+      method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))
+    });
+    event.target.reset();
+    showMessage('Application added.');
+    await Promise.all([loadDetails(id), loadApplicants(), loadStatistics()]);
+  });
+});
+
+byId('score-form').addEventListener('submit', event => {
+  event.preventDefault();
+  run(async () => {
+    const id = selectedApplicant.applicant_id;
+    await api('/applicants/' + id + '/scores', {
+      method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))
+    });
+    event.target.reset();
+    showMessage('Test score added.');
+    await Promise.all([loadDetails(id), loadStatistics()]);
+  });
+});
+
+byId('stats-year').addEventListener('change', () => run(renderStatistics));
+run(async () => {
+  try {
+    const staff = await api('/auth/me');
+    await showWorkspace(staff);
+  } catch (error) {
+    showLogin();
+    if (error.message !== 'Not logged in.') showMessage(error.message, true);
+  }
+});

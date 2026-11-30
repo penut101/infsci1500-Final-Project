@@ -1,7 +1,7 @@
 // Applicants, their address, their applications and their test scores.
 // Every route here needs a logged-in staff member (mounted behind requireLogin).
 const express = require('express');
-const { pool, withTransaction } = require('../db');
+const { pool, withTransaction } = require('../database');
 const { HttpError, asyncHandler } = require('../errors');
 const { check, parseId, TERMS } = require('../validate');
 

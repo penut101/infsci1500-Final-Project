@@ -1,7 +1,7 @@
 // Browsing applications and changing their status.
 // Mounted behind requireLogin.
 const express = require('express');
-const { pool, withTransaction } = require('../db');
+const { pool, withTransaction } = require('../database');
 const { HttpError, asyncHandler } = require('../errors');
 const { check, parseId, STATUSES, TERMS, LEVELS } = require('../validate');
 

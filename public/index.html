@@ -4,56 +4,95 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>School Admissions</title>
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
   <main>
     <h1>School Admissions</h1>
-    <p>Admissions staff can manage applicants and view application statistics.</p>
-    <p class="notice">Mockup with sample data. Changes last until the page is refreshed.</p>
+    <p>Manage applicants, applications, and admissions statistics.</p>
+    <p id="message" role="status" aria-live="polite"></p>
 
-    <section>
-      <h2 id="form-heading">Add applicant</h2>
-      <form id="applicant-form">
-        <label>Name <input name="name" required></label>
-        <label>Contact address <input name="address" required></label>
-        <label>Applied degree <input name="degree" required></label>
-        <label>Level
-          <select name="level"><option>Undergraduate</option><option>Graduate</option></select>
-        </label>
-        <label>Application year <input name="year" type="number" min="1900" max="2100" value="2026" required></label>
-        <label>Test
-          <select name="test"><option>SAT</option><option>TOEFL</option><option>GRE</option></select>
-        </label>
-        <label>Test score <input name="score" type="number" min="0" step="any" required></label>
-        <label>Status
-          <select name="status"><option>Pending</option><option>Accepted</option><option>Rejected</option></select>
-        </label>
-        <div class="actions"><button type="submit" id="save">Add applicant</button> <button type="button" id="cancel" hidden>Cancel edit</button></div>
+    <section id="login-section">
+      <h2>Staff sign in</h2>
+      <form id="login-form">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button type="submit">Sign in</button></div>
       </form>
     </section>
 
-    <section>
-      <h2>Applicants</h2>
-      <label>Search by name, address, or degree <input id="search" type="search"></label>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Name</th><th>Contact address</th><th>Degree</th><th>Level</th><th>Year</th><th>Test score</th><th>Status</th><th></th></tr></thead>
-        <tbody id="applicants"></tbody>
-      </table></div>
-      <p id="empty" hidden>No applicants found.</p>
-    </section>
+    <div id="workspace" hidden>
+      <p>Signed in as <strong id="staff-name"></strong> <button id="logout" type="button">Sign out</button></p>
 
-    <section>
-      <h2>Statistics</h2>
-      <label>Application year
-        <select id="stats-year"></select>
-      </label>
-      <p id="summary"></p>
-      <h3>Average test scores by level</h3>
-      <p>Scores are grouped by test type.</p>
-      <ul id="averages"></ul>
-    </section>
+      <section>
+        <h2 id="form-heading">Add applicant</h2>
+        <form id="applicant-form">
+          <label>First name <input name="first_name" maxlength="50" required></label>
+          <label>Last name <input name="last_name" maxlength="50" required></label>
+          <label>Email <input name="email" type="email" maxlength="100" required></label>
+          <label>Phone <input name="phone" maxlength="20"></label>
+          <label>Date of birth <input name="date_of_birth" type="date"></label>
+          <label>International applicant <select name="is_international"><option value="false">No</option><option value="true">Yes</option></select></label>
+          <label>Street <input name="street" maxlength="100" required></label>
+          <label>City <input name="city" maxlength="50" required></label>
+          <label>State or region <input name="state_region" maxlength="50"></label>
+          <label>Postal code <input name="postal_code" maxlength="10"></label>
+          <label>Country <input name="country" maxlength="50" required></label>
+          <div class="actions"><button type="submit" id="save">Add applicant</button> <button type="button" id="cancel" hidden>Cancel edit</button></div>
+        </form>
+      </section>
+
+      <section>
+        <h2>Applicants</h2>
+        <form id="search-form" class="search-form">
+          <label>Search by name or email <input id="search" type="search" maxlength="100"></label>
+          <div class="actions"><button type="submit">Search</button></div>
+        </form>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Name</th><th>Email</th><th>Applications</th><th></th></tr></thead>
+          <tbody id="applicants"></tbody>
+        </table></div>
+        <p id="empty" hidden>No applicants found.</p>
+      </section>
+
+      <section id="details" hidden>
+        <h2 id="details-heading">Applicant details</h2>
+        <p id="details-contact"></p>
+        <button id="edit-applicant" type="button">Edit applicant</button>
+        <h3>Applications</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Program</th><th>Year</th><th>Term</th><th>Status</th><th>Update status</th></tr></thead>
+          <tbody id="applications"></tbody>
+        </table></div>
+        <p id="no-applications" hidden>No applications yet.</p>
+        <h3>Add application</h3>
+        <form id="application-form">
+          <label>Program <select name="program_id" id="programs" required></select></label>
+          <label>Application year <input name="apply_year" type="number" min="2000" max="2100" required></label>
+          <label>Term <select name="term"><option>Fall</option><option>Spring</option><option>Summer</option></select></label>
+          <div class="actions"><button type="submit">Add application</button></div>
+        </form>
+        <h3>Test scores</h3>
+        <ul id="scores"></ul>
+        <h3>Add test score</h3>
+        <form id="score-form">
+          <label>Test <select name="test_type_id" id="test-types" required></select></label>
+          <label>Score <input name="score" type="number" required></label>
+          <label>Test date <input name="test_date" type="date" required></label>
+          <div class="actions"><button type="submit">Add score</button></div>
+        </form>
+      </section>
+
+      <section>
+        <h2>Statistics</h2>
+        <label>Application year <select id="stats-year"></select></label>
+        <p id="summary"></p>
+        <h3>Average test scores by level</h3>
+        <p>Uses each applicant's best score for each test. Admission rate excludes pending applications.</p>
+        <ul id="averages"></ul>
+      </section>
+    </div>
   </main>
 </body>
 </html>

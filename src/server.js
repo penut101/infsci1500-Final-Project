@@ -25,7 +25,7 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        sameSite: lax,
+        sameSite: 'lax',
         secure: isProduction,
         maxAge: 8 * 60 * 60 * 1000,
     },
@@ -37,7 +37,6 @@ app.get('/api/health', asyncHandler(async (req, res) => {
     res.json({ ok: true, database: 'connected' })
 }));
 
-app.use(errorHandler);
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api', require('./routes/programs'));
@@ -46,10 +45,12 @@ app.use('/api/applications', requireLogin, require('./routes/applications'));
 app.use('/api/stats', requireLogin, require('./routes/stats'));
 app.use('/api/staff', requireAdmin, require('./routes/staff'));
 app.use('/api', notFound);
+app.use(express.static(path.join(__dirname, '../public')));
+app.use(errorHandler);
 
 const port = Number(process.env.PORT || 3000);
 if (require.main === module) {
-    app.listen(port, () => console.log('Admissions running at ${port}'));
+    app.listen(port, () => console.log(`Admissions running on port ${port}`));
 }
 
 module.exports = app;

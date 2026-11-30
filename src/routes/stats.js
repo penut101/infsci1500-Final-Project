@@ -1,7 +1,7 @@
 // Aggregation and grouping queries: the statistics requirement.
 // Mounted behind requireLogin.
 const express = require('express');
-const { pool } = require('../db');
+const { pool } = require('../database');
 const { asyncHandler } = require('../errors');
 const { check } = require('../validate');
 

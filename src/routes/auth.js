@@ -1,7 +1,7 @@
 // Staff login / logout / "who am I".
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { pool } = require('../db');
+const { pool } = require('../database');
 const { HttpError, asyncHandler } = require('../errors');
 const { check } = require('../validate');
 
